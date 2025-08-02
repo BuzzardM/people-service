@@ -9,7 +9,7 @@ import java.util.Set;
 
 @Entity
 @Table(name = "people")
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class Person {
     @Id
     private Long id;
@@ -30,9 +30,11 @@ public class Person {
             joinColumns = @JoinColumn(name = "child_id"),
             inverseJoinColumns = @JoinColumn(name = "parent_id")
     )
+    @Singular
     private Set<Person> parents = new HashSet<>();
 
     @ManyToMany(mappedBy = "parents")
+    @Singular
     private Set<Person> children = new HashSet<>();
 
     public boolean hasPartner() {
