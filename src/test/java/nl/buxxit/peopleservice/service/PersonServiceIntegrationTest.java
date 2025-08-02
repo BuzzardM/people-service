@@ -4,6 +4,7 @@ import nl.buxxit.peopleservice.dto.PersonReferenceDto;
 import nl.buxxit.peopleservice.dto.PersonRequestDto;
 import nl.buxxit.peopleservice.dto.PersonResponseDto;
 import nl.buxxit.peopleservice.model.Person;
+import nl.buxxit.peopleservice.repository.DeletedPersonRepository;
 import nl.buxxit.peopleservice.repository.PersonRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,9 +30,13 @@ class PersonServiceIntegrationTest {
     @Autowired
     private PersonRepository personRepository;
 
+    @Autowired
+    private DeletedPersonRepository deletedPersonRepository;
+
     @BeforeEach
     void setUp() {
         personRepository.deleteAll();
+        deletedPersonRepository.deleteAll();
     }
 
     @Test
@@ -185,6 +190,120 @@ class PersonServiceIntegrationTest {
         assertTrue(matchingPeople.stream().anyMatch(p -> p.getId().equals(2L)));
         assertTrue(matchingPeople.stream().anyMatch(p -> p.getId().equals(10L)));
         assertTrue(matchingPeople.stream().anyMatch(p -> p.getId().equals(11L)));
+    }
+
+    @Test
+    void shouldDeleteExistingPeople() {
+        PersonRequestDto person1 = createPersonRequest(1L, "John", null);
+        PersonRequestDto person2 = createPersonRequest(2L, "Jane", null);
+        personService.createOrUpdatePerson(person1);
+        personService.createOrUpdatePerson(person2);
+
+        assertEquals(2, personRepository.count());
+
+        personService.deletePeople(List.of(1L, 2L));
+
+        assertEquals(0, personRepository.count());
+        assertFalse(personRepository.existsById(1L));
+        assertFalse(personRepository.existsById(2L));
+    }
+
+    @Test
+    void shouldRememberDeletedIdsForever() {
+        PersonRequestDto person = createPersonRequest(1L, "John", null);
+        personService.createOrUpdatePerson(person);
+        personService.deletePeople(List.of(1L));
+
+        PersonRequestDto recreatedPerson = createPersonRequest(1L, "John Recreated", null);
+        personService.createOrUpdatePerson(recreatedPerson);
+
+        assertFalse(personRepository.existsById(1L));
+        assertEquals(0, personRepository.count());
+    }
+
+    @Test
+    void shouldCleanupRelationshipsWhenDeleting() {
+        PersonRequestDto parent = createPersonRequest(1L, "Parent", null);
+        parent.setPartner(new PersonReferenceDto(2L));
+        parent.setChildren(List.of(new PersonReferenceDto(3L)));
+        personService.createOrUpdatePerson(parent);
+
+        PersonRequestDto partner = createPersonRequest(2L, "Partner", null);
+        partner.setPartner(new PersonReferenceDto(1L));
+        personService.createOrUpdatePerson(partner);
+
+        PersonRequestDto child = createPersonRequest(3L, "Child", null);
+        child.setParent1(new PersonReferenceDto(1L));
+        personService.createOrUpdatePerson(child);
+
+        Person parentEntity = personRepository.findById(1L).get();
+        Person partnerEntity = personRepository.findById(2L).get();
+        Person childEntity = personRepository.findById(3L).get();
+
+        assertEquals(partnerEntity, parentEntity.getPartner());
+        assertTrue(parentEntity.getChildren().contains(childEntity));
+        assertTrue(childEntity.getParents().contains(parentEntity));
+
+        personService.deletePeople(List.of(1L));
+
+        partnerEntity = personRepository.findById(2L).get();
+        childEntity = personRepository.findById(3L).get();
+
+        assertNull(partnerEntity.getPartner());
+        assertFalse(childEntity.getParents().contains(parentEntity));
+        assertEquals(0, childEntity.getParents().size());
+    }
+
+    @Test
+    void shouldExcludeDeletedPeopleFromPatternMatching() {
+        createMatchingFamily();
+
+        List<PersonResponseDto> matchingPeople = personService.findAllMatchingPeople();
+        assertEquals(2, matchingPeople.size());
+
+        personService.deletePeople(List.of(1L));
+
+        matchingPeople = personService.findAllMatchingPeople();
+        assertEquals(0, matchingPeople.size());
+    }
+
+    @Test
+    void shouldIgnoreDeletedPeopleInRelationships() {
+        personService.deletePeople(List.of(2L, 3L));
+
+        PersonRequestDto person1 = createPersonRequest(1L, "John", null);
+        person1.setPartner(new PersonReferenceDto(2L));
+        person1.setChildren(List.of(new PersonReferenceDto(3L)));
+        personService.createOrUpdatePerson(person1);
+
+        Person john = personRepository.findById(1L).get();
+        assertNull(john.getPartner());
+        assertEquals(0, john.getChildren().size());
+        assertEquals(1, personRepository.count());
+    }
+
+    @Test
+    void shouldHandleDeleteNonExistingIds() {
+        personService.deletePeople(List.of(999L, 1000L));
+
+        PersonRequestDto person = createPersonRequest(999L, "Test", null);
+        personService.createOrUpdatePerson(person);
+
+        assertFalse(personRepository.existsById(999L));
+        assertEquals(0, personRepository.count());
+    }
+
+    @Test
+    void shouldHandleDuplicateDeleteIds() {
+        PersonRequestDto person = createPersonRequest(1L, "John", null);
+        personService.createOrUpdatePerson(person);
+
+        personService.deletePeople(List.of(1L, 1L, 1L));
+
+        assertFalse(personRepository.existsById(1L));
+
+        personService.createOrUpdatePerson(createPersonRequest(1L, "John Again", null));
+        assertFalse(personRepository.existsById(1L));
     }
 
     private void createMatchingFamily() {

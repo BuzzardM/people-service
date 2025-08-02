@@ -19,6 +19,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
@@ -105,6 +106,70 @@ class PersonControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(""))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldReturn200_WhenDeletingExistingPeople() throws Exception {
+        // Create some people first
+        postPerson(createMinimalPersonRequest(1L, "John"));
+        postPerson(createMinimalPersonRequest(2L, "Jane"));
+
+        List<Long> idsToDelete = List.of(1L, 2L);
+
+        mockMvc.perform(delete("/api/v1/people")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(idsToDelete)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldReturn200_WhenDeletingNonExistingPeople() throws Exception {
+        List<Long> idsToDelete = List.of(999L, 1000L);
+
+        mockMvc.perform(delete("/api/v1/people")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(idsToDelete)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldReturn200_WhenDeletingMixOfExistingAndNonExisting() throws Exception {
+        postPerson(createMinimalPersonRequest(1L, "John"));
+
+        List<Long> idsToDelete = List.of(1L, 999L);
+
+        mockMvc.perform(delete("/api/v1/people")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(idsToDelete)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldSilentlyIgnoreDeletedPeople_WhenTryingToCreateThem() throws Exception {
+        // Create and then delete a person
+        postPerson(createMinimalPersonRequest(1L, "John"));
+
+        List<Long> idsToDelete = List.of(1L);
+        mockMvc.perform(delete("/api/v1/people")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(idsToDelete)));
+
+        // Try to create the deleted person again - should return 444 (no matching people)
+        mockMvc.perform(post("/api/v1/people")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                createMinimalPersonRequest(1L, "John Recreated"))))
+                .andExpect(status().is(444));
+    }
+
+    @Test
+    void shouldHandleEmptyDeleteList() throws Exception {
+        List<Long> emptyList = List.of();
+
+        mockMvc.perform(delete("/api/v1/people")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(emptyList)))
+                .andExpect(status().isOk());
     }
 
     // Helper methods for minimal test setup, it creates just enough data to test the web layer. business logic is tested in service tests
