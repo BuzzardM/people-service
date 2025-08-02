@@ -62,9 +62,6 @@ public class Person {
 
     public void addParent(Person parent) {
         if (parent == null || parents.contains(parent)) return;
-        if (parents.size() >= 2) {
-            throw new IllegalStateException("A person can have at most two parents");
-        }
         parents.add(parent);
         parent.children.add(this);
     }
