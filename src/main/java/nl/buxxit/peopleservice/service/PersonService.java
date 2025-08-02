@@ -86,7 +86,7 @@ public class PersonService {
 
         LocalDate now = LocalDate.now();
         boolean hasMinorChild = person.getChildren().stream()
-                .anyMatch(child -> child.getBirthDate().isAfter(now.minusYears(18)));
+                .anyMatch(child -> child.getBirthDate() != null && child.getBirthDate().isAfter(now.minusYears(18)));
         if (!hasMinorChild) {
             return false;
         }
