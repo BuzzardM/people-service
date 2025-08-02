@@ -4,6 +4,7 @@ import nl.buxxit.peopleservice.model.Person;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
+import java.time.Period;
 
 @Component
 public class PersonPatternMatcher {
@@ -37,6 +38,6 @@ public class PersonPatternMatcher {
 
     private boolean isMinor(Person child) {
         return child.getBirthDate() != null &&
-                child.getBirthDate().isAfter(LocalDate.now().minusYears(ADULT_AGE));
+                Period.between(child.getBirthDate(), LocalDate.now()).getYears() < ADULT_AGE;
     }
 }
