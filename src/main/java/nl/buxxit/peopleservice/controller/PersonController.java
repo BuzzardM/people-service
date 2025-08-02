@@ -6,10 +6,7 @@ import nl.buxxit.peopleservice.dto.PersonRequestDto;
 import nl.buxxit.peopleservice.dto.PersonResponseDto;
 import nl.buxxit.peopleservice.service.PersonService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -29,5 +26,11 @@ public class PersonController {
         }
 
         return ResponseEntity.ok(matchingPeople);
+    }
+
+    @DeleteMapping
+    public ResponseEntity<Void> deletePeople(@RequestBody List<Long> idsToDelete) {
+        personService.deletePeople(idsToDelete);
+        return ResponseEntity.ok().build();
     }
 }
