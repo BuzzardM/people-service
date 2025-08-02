@@ -9,7 +9,10 @@ import java.util.Set;
 
 @Entity
 @Table(name = "people")
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 public class Person {
     @Id
     private Long id;
