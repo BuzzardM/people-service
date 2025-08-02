@@ -20,11 +20,11 @@ public class Person {
     @Column(name = "birth_date")
     private LocalDate birthDate;
 
-    @OneToOne
+    @OneToOne(cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     @JoinColumn(name = "partner_id")
     private Person partner;
 
-    @ManyToMany()
+    @ManyToMany(cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     @JoinTable(
             name = "person_parent",
             joinColumns = @JoinColumn(name = "child_id"),
@@ -32,7 +32,7 @@ public class Person {
     )
     private Set<Person> parents = new HashSet<>();
 
-    @ManyToMany(mappedBy = "parents")
+    @ManyToMany(mappedBy = "parents", cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     private Set<Person> children = new HashSet<>();
 
     public Person(Long id) {
