@@ -21,7 +21,8 @@ public class PersonController {
 
     @PostMapping
     public ResponseEntity<List<PersonResponseDto>> createOrUpdatePerson(@Valid @RequestBody PersonRequestDto requestDto) {
-        List<PersonResponseDto> matchingPeople = personService.createOrUpdateAndFindMatches(requestDto);
+        personService.createOrUpdatePerson(requestDto);
+        List<PersonResponseDto> matchingPeople = personService.findAllMatchingPeople();
 
         if (matchingPeople.isEmpty()) {
             return ResponseEntity.status(444).build();

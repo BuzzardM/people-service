@@ -10,7 +10,6 @@ import nl.buxxit.peopleservice.model.Person;
 import nl.buxxit.peopleservice.repository.PersonRepository;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -19,8 +18,9 @@ import java.util.List;
 public class PersonService {
     private final PersonRepository personRepository;
     private final PersonMapper personMapper;
+    private final PersonPatternMatcher patternMatcher;
 
-    public List<PersonResponseDto> createOrUpdateAndFindMatches(PersonRequestDto dto) {
+    public void createOrUpdatePerson(PersonRequestDto dto) {
         Person person = findOrCreatePerson(dto.getId());
         person.setName(dto.getName());
         person.setBirthDate(dto.getBirthDate());
@@ -29,10 +29,6 @@ public class PersonService {
         setRelationships(person, dto);
 
         personRepository.save(person);
-
-        List<Person> matchingPeople = findMatchingPeople();
-
-        return matchingPeople.stream().map(personMapper::toResponseDto).toList();
     }
 
     private Person findOrCreatePerson(Long id) {
@@ -63,34 +59,12 @@ public class PersonService {
         }
     }
 
-    private List<Person> findMatchingPeople() {
+    public List<PersonResponseDto> findAllMatchingPeople() {
         List<Person> allPeople = personRepository.findAll();
 
-        return allPeople.stream().filter(this::matchesPattern).toList();
-    }
-
-    private boolean matchesPattern(Person person) {
-        if (!person.hasPartner()) {
-            return false;
-        }
-
-        if (person.getChildrenCount() != 3) {
-            return false;
-        }
-
-        boolean allChildrenHaveSameParent = person.getChildren().stream()
-                .allMatch(child -> child.getParents().contains(person.getPartner()));
-        if (!allChildrenHaveSameParent) {
-            return false;
-        }
-
-        LocalDate now = LocalDate.now();
-        boolean hasMinorChild = person.getChildren().stream()
-                .anyMatch(child -> child.getBirthDate() != null && child.getBirthDate().isAfter(now.minusYears(18)));
-        if (!hasMinorChild) {
-            return false;
-        }
-
-        return true;
+        return allPeople.stream()
+                .filter(patternMatcher::matchesPattern)
+                .map(personMapper::toResponseDto)
+                .toList();
     }
 }
