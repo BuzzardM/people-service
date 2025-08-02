@@ -9,7 +9,7 @@ import java.util.Set;
 
 @Entity
 @Table(name = "people")
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor
 public class Person {
     @Id
     private Long id;
@@ -30,12 +30,14 @@ public class Person {
             joinColumns = @JoinColumn(name = "child_id"),
             inverseJoinColumns = @JoinColumn(name = "parent_id")
     )
-    @Singular
     private Set<Person> parents = new HashSet<>();
 
     @ManyToMany(mappedBy = "parents")
-    @Singular
     private Set<Person> children = new HashSet<>();
+
+    public Person(Long id) {
+        this.id = id;
+    }
 
     public boolean hasPartner() {
         return partner != null;
@@ -43,6 +45,19 @@ public class Person {
 
     public int getChildrenCount() {
         return children.size();
+    }
+
+    public void setPartner(Person newPartner) {
+        if (this.partner != null && this.partner != newPartner) {
+            Person oldPartner = this.partner;
+            this.partner = null;
+            oldPartner.partner = null;
+        }
+
+        if (newPartner != null) {
+            this.partner = newPartner;
+            newPartner.partner = this;
+        }
     }
 
     public void addParent(Person parent) {
@@ -72,4 +87,21 @@ public class Person {
         }
     }
 
+    public void clearAllRelationships() {
+        if (this.partner != null) {
+            Person oldPartner = this.partner;
+            this.partner = null;
+            oldPartner.partner = null;
+        }
+
+        Set<Person> parentsToRemove = new HashSet<>(this.parents);
+        for (Person parent : parentsToRemove) {
+            removeParent(parent);
+        }
+
+        Set<Person> childrenToRemove = new HashSet<>(this.children);
+        for (Person child : childrenToRemove) {
+            removeChild(child);
+        }
+    }
 }
